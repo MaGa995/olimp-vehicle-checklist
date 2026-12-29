@@ -1,0 +1,2953 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="OLIMP Vehicle" />
+  <meta name="theme-color" content="#0284c7" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <title>OLIMP UAV — Vehicle Inspection Checklist</title>
+  <script src="logo-data.js"></script>
+  <script src="html2pdf.bundle.min.js"></script>
+  <script src="xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0284c7;
+      --primary-dark: #0369a1;
+      --primary-soft: #e0f2fe;
+      --accent: #dc2626;
+      --success: #16a34a;
+      --success-soft: #dcfce7;
+      --warning: #d97706;
+      --warning-soft: #fef3c7;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    .app-shell {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Header */
+    .app-header {
+      background: linear-gradient(135deg, #0c4a6e 0%, #0284c7 100%);
+      color: #fff;
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 12px;
+      flex-shrink: 0;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-logo-wrap {
+      background: #ffffff;
+      border-radius: 9px;
+      padding: 3px 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 32px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+
+    .brand-logo-wrap img { height: 22px; width: auto; display: block; }
+
+    .brand-badge {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      color: #e0f2fe;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: rgba(255,255,255,0.85);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .lang-btn.active {
+      background: #fff;
+      color: var(--primary-dark);
+    }
+
+    .status-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.18);
+      white-space: nowrap;
+    }
+
+    .status-pill.ready { background: #22c55e; color: #fff; }
+
+    .icon-btn {
+      border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.14);
+      color: #fff;
+      border-radius: 8px;
+      padding: 4px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .icon-btn:active { transform: scale(0.95); }
+
+    .progress-wrap { margin-top: 10px; }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      opacity: 0.92;
+      margin-bottom: 4px;
+    }
+
+    .progress-bar {
+      height: 7px;
+      background: rgba(255,255,255,0.22);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: #4ade80;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* Main Content */
+    .app-content {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 14px 14px 24px;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Cards & Forms */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary-dark);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field { margin-bottom: 11px; }
+    .field:last-child { margin-bottom: 0; }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .input-row { display: flex; gap: 6px; }
+
+    input[type="text"],
+    input[type="date"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 11px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      color: var(--text);
+      background: var(--surface-2);
+      outline: none;
+      font-family: inherit;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 76px;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--primary);
+      background: #fff;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+    /* Buttons */
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-warning { background: var(--warning); color: #fff; }
+    .btn-outline {
+      background: #fff;
+      color: var(--primary-dark);
+      border: 1.5px solid var(--border);
+    }
+    .btn-danger-soft { background: var(--danger-soft); color: #b91c1c; }
+    .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-full { width: 100%; }
+
+    .meta-chip {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 8px;
+      text-align: center;
+    }
+
+    .meta-chip span { display: block; font-size: 10px; color: var(--muted); }
+    .meta-chip strong { font-size: 13px; color: var(--text); }
+
+    /* Sub-tabs for Checklist */
+    .segment-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: #e2e8f0;
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+
+    .segment-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 6px;
+      border-radius: 9px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      line-height: 1.2;
+    }
+
+    .segment-btn.active {
+      background: #fff;
+      color: var(--primary-dark);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .segment-btn.done { color: var(--success); }
+
+    .segment-count {
+      display: block;
+      font-size: 10px;
+      margin-top: 2px;
+      opacity: 0.85;
+    }
+
+    /* Checklist Standard / Non-standard Items */
+    .check-list { display: flex; flex-direction: column; gap: 9px; }
+
+    .check-item {
+      padding: 11px 12px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      transition: all 0.15s ease;
+    }
+
+    .check-item.status-std {
+      background: var(--success-soft);
+      border-color: #86efac;
+    }
+
+    .check-item.status-nonstd {
+      background: #fff7ed;
+      border-color: #fdba74;
+    }
+
+    .check-item.status-nonstd-missing {
+      background: #fef2f2;
+      border-color: #fca5a5;
+    }
+
+    .check-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .check-num {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      min-width: 20px;
+      flex-shrink: 0;
+    }
+
+    .check-label {
+      font-size: 13.5px;
+      font-weight: 500;
+      line-height: 1.3;
+      color: var(--text);
+      flex: 1;
+    }
+
+    .check-item.status-std .check-label { color: #14532d; font-weight: 600; }
+    .check-item.status-nonstd .check-label,
+    .check-item.status-nonstd-missing .check-label { color: #9a3412; font-weight: 600; }
+
+    .yn-group {
+      display: inline-flex;
+      gap: 4px;
+      flex-shrink: 0;
+      align-items: center;
+    }
+
+    .yn-btn {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .yn-btn.std.active {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+
+    .yn-btn.nonstd.active {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+
+    .note-toggle-btn {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 5px 7px;
+      font-size: 12px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .note-toggle-btn.has-note {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+    }
+
+    .comment-wrap {
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+    }
+
+    .check-item.status-nonstd .comment-wrap,
+    .check-item.status-nonstd-missing .comment-wrap {
+      border-top-color: #fdba74;
+    }
+
+    .comment-wrap input {
+      font-size: 13px;
+      padding: 8px 10px;
+      background: #fff;
+    }
+
+    .comment-wrap .req-msg {
+      font-size: 11px;
+      color: var(--danger);
+      font-weight: 600;
+      margin-top: 4px;
+    }
+
+    .next-step-wrap { margin-top: 14px; }
+
+    /* Signature Pad */
+    .sig-box {
+      border: 1.5px dashed #94a3b8;
+      border-radius: 12px;
+      background: #ffffff;
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .sig-canvas {
+      display: block;
+      width: 100%;
+      height: 140px;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .sig-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      color: #94a3b8;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .sig-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 7px;
+    }
+
+    /* Zoom Toolbar & Sheet Preview */
+    .zoom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      margin-bottom: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .zoom-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .zoom-pct {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--primary-dark);
+      min-width: 44px;
+      text-align: center;
+    }
+
+    .sheet-preview-scroll {
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #cbd5e1;
+      padding: 8px;
+      max-height: 68vh;
+    }
+
+    .sheet-zoom-wrap {
+      position: relative;
+      margin: 0 auto;
+    }
+
+    /* ======================================================
+       EXACT 1:1 VEHICLE INSPECTION CHECKLIST A4 PAPER SHEET
+       ====================================================== */
+    .veh-sheet {
+      width: 794px;
+      min-height: 1120px;
+      background: #ffffff;
+      color: #000000;
+      font-family: Arial, Helvetica, sans-serif;
+      padding: 18px 28px 18px;
+      position: relative;
+      transform-origin: top left;
+      box-sizing: border-box;
+    }
+
+    .veh-top-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 6px;
+    }
+
+    .veh-top-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #000;
+      padding-bottom: 4px;
+    }
+
+    .veh-logo-top {
+      width: 145px;
+      height: auto;
+      object-fit: contain;
+      display: block;
+    }
+
+    .veh-outer-frame {
+      border: 2px solid #000;
+    }
+
+    .veh-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 10.5px;
+      line-height: 1.2;
+      color: #000;
+    }
+
+    .veh-table td,
+    .veh-table th {
+      border: 1px solid #000;
+      padding: 2.5px 5px;
+      vertical-align: middle;
+      word-wrap: break-word;
+    }
+
+    /* Remove duplicate outer borders inside .veh-outer-frame */
+    .veh-info-table tr:first-child td { border-top: none; }
+    .veh-info-table tr td:first-child,
+    .veh-check-table tr td:first-child,
+    .veh-check-table tr th:first-child { border-left: none; }
+    .veh-info-table tr td:last-child,
+    .veh-check-table tr td:last-child,
+    .veh-check-table tr th:last-child { border-right: none; }
+
+    .veh-info-lbl {
+      font-weight: 400;
+      font-size: 10.5px;
+      height: 22px;
+    }
+
+    .veh-info-val {
+      font-weight: 700;
+      font-size: 10.5px;
+      color: #000;
+    }
+
+    .veh-band-row td {
+      background: #d9d9d9;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 4px 6px;
+      border-top: 2px solid #000;
+      border-bottom: 1.5px solid #000;
+    }
+
+    .veh-band-contd td {
+      background: #d9d9d9;
+      font-weight: 400;
+      font-size: 10.5px;
+      padding: 4px 6px;
+      border-top: 1.5px solid #000;
+      border-bottom: 1px solid #000;
+    }
+
+    .veh-col-head th {
+      font-weight: 400;
+      font-size: 10px;
+      text-align: left;
+      padding: 3px 5px;
+      background: #ffffff;
+      border-bottom: 1.5px solid #000;
+    }
+
+    .veh-sec-row td {
+      font-weight: 700;
+      font-size: 10.5px;
+      padding: 3.5px 5px;
+      background: #ffffff;
+      border-bottom: 1.5px solid #000;
+    }
+
+    .veh-sec-letter {
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .veh-q-num {
+      text-align: left;
+      font-size: 10px;
+      width: 34px;
+    }
+
+    .veh-q-text {
+      font-size: 10px;
+      padding: 2px 5px !important;
+    }
+
+    .veh-chk-cell {
+      text-align: center;
+      padding: 2px !important;
+    }
+
+    .veh-box {
+      width: 11px;
+      height: 11px;
+      border: 1px solid #000;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9.5px;
+      font-weight: 900;
+      line-height: 1;
+      vertical-align: middle;
+      background: #fff;
+    }
+
+    .veh-box.mark-std { color: #000; }
+    .veh-box.mark-nonstd { color: #dc2626; }
+
+    .veh-comment-cell {
+      font-size: 9.5px;
+      line-height: 1.15;
+      color: #111;
+    }
+
+    .veh-bottom-comments {
+      border-top: 2px solid #000;
+      padding: 4px 6px 6px;
+      min-height: 76px;
+      font-size: 10.5px;
+    }
+
+    .veh-bottom-comments-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .veh-bottom-comments-body {
+      white-space: pre-wrap;
+      font-size: 10px;
+      line-height: 1.3;
+    }
+
+    .veh-sign-row {
+      border-top: 1.5px solid #000;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 6px;
+      font-size: 10.5px;
+    }
+
+    .veh-sign-row.inspected {
+      min-height: 28px;
+    }
+
+    .veh-sign-row.signature {
+      min-height: 44px;
+    }
+
+    .veh-sign-lbl {
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .veh-sign-val {
+      font-weight: 700;
+      font-size: 11px;
+      flex: 1;
+    }
+
+    .veh-sign-img {
+      max-height: 36px;
+      max-width: 240px;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* Bottom Navigation (3 tabs) */
+    .bottom-nav {
+      flex-shrink: 0;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0px));
+      z-index: 20;
+    }
+
+    .nav-btn {
+      border: none;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px 0;
+    }
+
+    .nav-btn .icon { font-size: 20px; line-height: 1; }
+    .nav-btn.active { color: var(--primary); }
+
+    .toast {
+      position: fixed;
+      top: calc(16px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 100;
+      text-align: center;
+      max-width: 90%;
+    }
+
+    .toast.show { opacity: 1; }
+
+    /* Print styling: print ONLY the exact 1:1 A4 Vehicle Inspection Checklist */
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      html, body {
+        height: auto !important;
+        width: 100% !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .app-shell { display: block !important; height: auto !important; background: #ffffff !important; }
+      .app-header, .bottom-nav, .no-print, .toast { display: none !important; }
+      .app-content { overflow: visible !important; padding: 0 !important; }
+      .tab-panel { display: none !important; }
+      #tab-summary { display: block !important; }
+      .sheet-preview-scroll { overflow: visible !important; max-height: none !important; border: none !important; padding: 0 !important; background: transparent !important; }
+      .sheet-zoom-wrap { width: auto !important; height: auto !important; }
+      .veh-sheet {
+        width: 210mm !important;
+        min-height: 297mm !important;
+        padding: 7mm 9mm !important;
+        margin: 0 !important;
+        transform: none !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-logo-wrap">
+            <img id="headerLogo" alt="OLIMP UAV" />
+          </div>
+          <span class="brand-badge" id="hdrSubtitle">Vehicle Checklist</span>
+        </div>
+        <div class="header-actions">
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button class="lang-btn" id="lang-az" onclick="setLang('az')">AZ</button>
+            <button class="lang-btn" id="lang-ru" onclick="setLang('ru')">RU</button>
+            <button class="lang-btn" id="lang-en" onclick="setLang('en')">EN</button>
+          </div>
+          <div id="readyPill" class="status-pill">0%</div>
+          <button class="icon-btn" onclick="resetAll()" id="btnHeaderReset" title="Reset">🔄</button>
+        </div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span id="lblProgress">Ümumi yoxlama hazırlığı</span>
+          <strong id="progressText">0 / 27 (0%)</strong>
+        </div>
+        <div class="progress-bar">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="app-content">
+
+      <!-- TAB 1: VEHICLE & DRIVER INFO -->
+      <section id="tab-info" class="tab-panel active">
+        <div class="card">
+          <div class="card-title">
+            <span id="lblVehicleTitle">🚗 Avtomobil və Sürücü Məlumatları</span>
+          </div>
+
+          <div class="field">
+            <label id="lblCompany">COMPANY / CONTRACTOR</label>
+            <div class="input-row">
+              <select id="company-select" onchange="onPresetSelectChange('company')"></select>
+              <button class="btn btn-danger-soft btn-sm" id="btnDelCompany" type="button" onclick="deleteSelectedPreset('company')" style="display:none; padding:7px 9px;">🗑️</button>
+            </div>
+            <div class="input-row" id="company-custom-row" style="display:none; margin-top:6px;">
+              <input type="text" id="company" oninput="saveInfo()" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCustomPreset('company');}" />
+              <button class="btn btn-primary btn-sm" type="button" onclick="saveCustomPreset('company')" style="padding:7px 10px;">+</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label id="lblPlate">PLATE №</label>
+            <select id="plate-select" onchange="onPlateSelectChange()"></select>
+            <input type="text" id="plateNo" style="display:none; margin-top:6px; text-transform:uppercase;" oninput="saveInfo()" />
+          </div>
+
+          <div class="field">
+            <label id="lblVehicleType">TYPE OF VEHICLE</label>
+            <select id="vehicleType-select" onchange="onVehicleModelChange()"></select>
+            <input type="text" id="vehicleType" style="display:none; margin-top:6px;" oninput="saveInfo()" />
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label id="lblColour">COLOUR</label>
+              <div class="input-row">
+                <select id="colour-select" onchange="onPresetSelectChange('colour')"></select>
+                <button class="btn btn-danger-soft btn-sm" id="btnDelColour" type="button" onclick="deleteSelectedPreset('colour')" style="display:none; padding:7px 9px;">🗑️</button>
+              </div>
+              <div class="input-row" id="colour-custom-row" style="display:none; margin-top:6px;">
+                <input type="text" id="colour" oninput="saveInfo()" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCustomPreset('colour');}" />
+                <button class="btn btn-primary btn-sm" type="button" onclick="saveCustomPreset('colour')" style="padding:7px 10px;">+</button>
+              </div>
+            </div>
+            <div class="field">
+              <label id="lblEngineFuel">Engine / Fuel</label>
+              <div class="input-row">
+                <select id="engineFuel-select" onchange="onPresetSelectChange('engineFuel')"></select>
+                <button class="btn btn-danger-soft btn-sm" id="btnDelEngineFuel" type="button" onclick="deleteSelectedPreset('engineFuel')" style="display:none; padding:7px 9px;">🗑️</button>
+              </div>
+              <div class="input-row" id="engineFuel-custom-row" style="display:none; margin-top:6px;">
+                <input type="text" id="engineFuel" oninput="saveInfo()" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCustomPreset('engineFuel');}" />
+                <button class="btn btn-primary btn-sm" type="button" onclick="saveCustomPreset('engineFuel')" style="padding:7px 10px;">+</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label id="lblGear">GEAR</label>
+              <select id="gear-select" onchange="onGearSelectChange()"></select>
+              <input type="text" id="gear" style="display:none; margin-top:6px;" oninput="saveInfo()" />
+            </div>
+            <div class="field">
+              <label id="lblYear">Yr of Manufacture</label>
+              <input type="number" inputmode="numeric" id="yearOfManufacture" min="1980" max="2035" oninput="saveInfo()" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label id="lblMileage">MILEAGE (km)</label>
+              <input type="number" inputmode="numeric" id="mileage" oninput="saveInfo()" />
+            </div>
+            <div class="field">
+              <label id="lblDate">DATE</label>
+              <div class="input-row">
+                <input type="date" id="date" oninput="saveInfo()" />
+                <button class="btn btn-outline btn-sm btnNow" type="button" onclick="setTodayDate()">İndi</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label id="lblDriver">Driver's name</label>
+            <select id="driver-select" onchange="onCrewSelectChange('driver')"></select>
+            <input type="text" id="driverName" style="display:none; margin-top:6px;" oninput="saveInfo()" />
+          </div>
+
+          <div class="field">
+            <label id="lblDestination">Destination</label>
+            <input type="text" id="destination" oninput="saveInfo()" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span id="lblCheckStatus">Yoxlama Statusu</span></div>
+          <div class="grid-3">
+            <div class="meta-chip">
+              <span id="lblStatA">(A) Sənədlər</span>
+              <strong id="stat-A">0 / 6</strong>
+            </div>
+            <div class="meta-chip">
+              <span id="lblStatB">(B) Təhlükəsizlik</span>
+              <strong id="stat-B">0 / 12</strong>
+            </div>
+            <div class="meta-chip">
+              <span id="lblStatC">(C) Ümumi vəziyyət</span>
+              <strong id="stat-C">0 / 9</strong>
+            </div>
+          </div>
+          <div style="margin-top: 12px;">
+            <button class="btn btn-primary btn-full" id="btnGoChecklist" onclick="switchTab('checklist')">
+              Növbəti: Yoxlama siyahısı →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: VEHICLE INSPECTION CHECKLIST -->
+      <section id="tab-checklist" class="tab-panel">
+        <div class="segment-bar">
+          <button class="segment-btn active" id="seg-A" onclick="switchCheckSection('A')">
+            <span id="segLblA">(A) Sənədlər</span>
+            <span class="segment-count" id="cnt-A">0/6</span>
+          </button>
+          <button class="segment-btn" id="seg-B" onclick="switchCheckSection('B')">
+            <span id="segLblB">(B) Təhlükəsizlik</span>
+            <span class="segment-count" id="cnt-B">0/12</span>
+          </button>
+          <button class="segment-btn" id="seg-C" onclick="switchCheckSection('C')">
+            <span id="segLblC">(C) Vəziyyət</span>
+            <span class="segment-count" id="cnt-C">0/9</span>
+          </button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <strong id="sectionHeading" style="font-size:12.5px; color:var(--primary-dark);">(A) Documents / Документы</strong>
+          <button class="btn btn-outline btn-sm" id="btnMarkAllStd" type="button" onclick="markSectionStandard()">✓ Hamısı Standard</button>
+        </div>
+
+        <div id="checklistContainer" class="check-list"></div>
+        <div id="nextStepWrap" class="next-step-wrap"></div>
+      </section>
+
+      <!-- TAB 3: SIGNATURES, COMMENTS & EXACT 1:1 PDF SHEET -->
+      <section id="tab-summary" class="tab-panel">
+        <!-- Comments & Signatures Card -->
+        <div class="card no-print">
+          <div class="card-title">
+            <span id="lblSignCardTitle">✍️ Qeydlər və İmza</span>
+          </div>
+
+          <div class="field">
+            <label id="lblGeneralComments">COMMENTS / Комментарии</label>
+            <textarea id="generalComments" oninput="saveInfo()"></textarea>
+          </div>
+
+          <div class="field">
+            <label id="lblInspectedBy">INSPECTED BY</label>
+            <select id="inspector-select" onchange="onCrewSelectChange('inspector')"></select>
+            <input type="text" id="inspectedBy" style="display:none; margin-top:6px;" oninput="saveInfo()" />
+          </div>
+
+          <div class="field">
+            <label id="lblDriverSig">Driver's signature / Подпись водителя</label>
+            <div class="sig-box">
+              <canvas id="sigCanvas" class="sig-canvas"></canvas>
+              <div id="sigPlaceholder" class="sig-placeholder">Barmaq və ya mausla imza çəkin</div>
+            </div>
+            <div class="sig-actions">
+              <button class="btn btn-danger-soft btn-sm" id="btnClearSig" type="button" onclick="clearSignature()">🗑️ İmzanı təmizlə</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Export Actions Card -->
+        <div class="card no-print" style="padding:12px;">
+          <div class="card-title" style="margin-bottom:8px;">
+            <span id="lblOriginalSheet">📄 Orijinal Vehicle Inspection Checklist (EN / RU)</span>
+          </div>
+          <div class="grid-2">
+            <button class="btn btn-primary" id="btnPdfDownload" onclick="downloadPDF()">⬇️ PDF Yüklə</button>
+            <button class="btn btn-success" id="btnExcelExport" onclick="exportExcel()">📊 Excel Export</button>
+            <button class="btn btn-outline" id="btnPdfPrint" onclick="printOrOpenPDF()">🖨️ Aç / Çap et</button>
+            <button class="btn btn-outline" id="btnGmail" onclick="sendViaGmail()">✉️ Gmail göndər</button>
+          </div>
+          <div style="margin-top:8px;">
+            <button class="btn btn-danger-soft btn-full" id="btnResetSum" onclick="resetAll()">🔄 Sıfırla</button>
+          </div>
+        </div>
+
+        <!-- Zoom Toolbar -->
+        <div class="zoom-bar no-print">
+          <div class="zoom-controls">
+            <button class="btn btn-outline btn-sm" type="button" onclick="adjustPdfZoom(-0.15)" title="Zoom Out">➖</button>
+            <span id="pdfZoomPct" class="zoom-pct">100%</span>
+            <button class="btn btn-outline btn-sm" type="button" onclick="adjustPdfZoom(0.15)" title="Zoom In">➕</button>
+          </div>
+          <div class="zoom-controls">
+            <button class="btn btn-outline btn-sm" type="button" onclick="fitPdfZoom()">⛶ Fit</button>
+            <button class="btn btn-outline btn-sm" type="button" onclick="setPdfZoom(1)">100%</button>
+          </div>
+        </div>
+
+        <!-- EXACT 1:1 VEHICLE INSPECTION CHECKLIST A4 PAPER REPLICA -->
+        <div class="sheet-preview-scroll" id="sheetPreviewScroll">
+          <div class="sheet-zoom-wrap" id="sheetZoomWrap">
+            <div id="vehiclePdfSheet" class="veh-sheet" lang="en">
+              <div class="veh-top-header">
+                <div class="veh-top-title">Vehicle Inspection Checklist</div>
+                <img id="sheetLogo" class="veh-logo-top" alt="OLIMP UAV" />
+              </div>
+
+              <div class="veh-outer-frame">
+                <!-- TOP INFO TABLE -->
+                <table class="veh-table veh-info-table">
+                  <colgroup>
+                    <col style="width:27%;" />
+                    <col style="width:27%;" />
+                    <col style="width:21%;" />
+                    <col style="width:25%;" />
+                  </colgroup>
+                  <tbody>
+                    <tr>
+                      <td class="veh-info-lbl">COMPANY / CONTRACTOR:</td>
+                      <td class="veh-info-val" id="pdf-company"></td>
+                      <td class="veh-info-lbl">Engine / Fuel:</td>
+                      <td class="veh-info-val" id="pdf-engineFuel"></td>
+                    </tr>
+                    <tr>
+                      <td class="veh-info-lbl">TYPE OF VEHICLE:</td>
+                      <td class="veh-info-val" id="pdf-vehicleType"></td>
+                      <td class="veh-info-lbl">GEAR:</td>
+                      <td class="veh-info-val" id="pdf-gear"></td>
+                    </tr>
+                    <tr>
+                      <td class="veh-info-lbl">PLATE №:</td>
+                      <td class="veh-info-val" id="pdf-plateNo"></td>
+                      <td class="veh-info-lbl">MILEAGE:</td>
+                      <td class="veh-info-val" id="pdf-mileage"></td>
+                    </tr>
+                    <tr>
+                      <td class="veh-info-lbl">COLOUR:</td>
+                      <td class="veh-info-val" id="pdf-colour"></td>
+                      <td class="veh-info-lbl">Yr of Manufacture:</td>
+                      <td class="veh-info-val" id="pdf-year"></td>
+                    </tr>
+                    <tr>
+                      <td class="veh-info-lbl">Driver's name:</td>
+                      <td class="veh-info-val" id="pdf-driverName"></td>
+                      <td class="veh-info-lbl">DATE:</td>
+                      <td class="veh-info-val" id="pdf-date"></td>
+                    </tr>
+                    <tr>
+                      <td class="veh-info-lbl">Destination:</td>
+                      <td class="veh-info-val" id="pdf-destination"></td>
+                      <td class="veh-info-lbl"></td>
+                      <td class="veh-info-val"></td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <!-- INSPECTION TABLE (A), (B) and (C) -->
+                <table class="veh-table veh-check-table">
+                  <colgroup>
+                    <col style="width:5%;" />
+                    <col style="width:45%;" />
+                    <col style="width:17%;" />
+                    <col style="width:17%;" />
+                    <col style="width:16%;" />
+                  </colgroup>
+                  <tbody id="pdf-checklist-body"></tbody>
+                </table>
+
+                <!-- COMMENTS, INSPECTED BY, DRIVER'S SIGNATURE -->
+                <div class="veh-bottom-comments">
+                  <div class="veh-bottom-comments-title">COMMENTS / Комментарии:</div>
+                  <div class="veh-bottom-comments-body" id="pdf-comments"></div>
+                </div>
+                <div class="veh-sign-row inspected">
+                  <span class="veh-sign-lbl">INSPECTED BY:</span>
+                  <span class="veh-sign-val" id="pdf-inspectedBy"></span>
+                </div>
+                <div class="veh-sign-row signature">
+                  <span class="veh-sign-lbl">Driver's signature / Подпись водителя:</span>
+                  <span class="veh-sign-val" id="pdf-driverSigWrap"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" id="nav-info" onclick="switchTab('info')">
+        <span class="icon">🚗</span>
+        <span id="navLblInfo">Məlumat</span>
+      </button>
+      <button class="nav-btn" id="nav-checklist" onclick="switchTab('checklist')">
+        <span class="icon">✅</span>
+        <span id="navLblCheck">Yoxlama</span>
+      </button>
+      <button class="nav-btn" id="nav-summary" onclick="switchTab('summary')">
+        <span class="icon">📄</span>
+        <span id="navLblSummary">İmza &amp; PDF</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const I18N = {
+      az: {
+        hdrSubtitle: "Avtomobil Yoxlaması",
+        progress: "Ümumi yoxlama hazırlığı",
+        ready: "Hazırdır ✓",
+        readyPct: p => `${p}% Hazır`,
+        vehicleTitle: "🚗 Avtomobil və Sürücü Məlumatları",
+        lblCompany: "Şirkət / Podratçı (COMPANY / CONTRACTOR)",
+        lblVehicleType: "Avtomobil növü (TYPE OF VEHICLE)",
+        lblPlate: "Dövlət nömrə nişanı (PLATE №)",
+        lblColour: "Rəng (COLOUR)",
+        lblEngineFuel: "Mühərrik / Yanacaq (Engine / Fuel)",
+        lblGear: "Sürətlər qutusu (GEAR)",
+        lblMileage: "Yürüş (MILEAGE, km)",
+        lblYear: "Buraxılış ili (Yr of Manufacture)",
+        lblDate: "Tarix (DATE)",
+        lblDriver: "Sürücünün adı (Driver's name)",
+        lblDestination: "İstiqamət / Marşrut (Destination)",
+        companyPh: "Məs: OLIMP UAV",
+        vehicleTypePh: "Məs: Toyota Hilux, Mitsubishi L200",
+        platePh: "Məs: 99-XX-123",
+        colourPh: "Məs: Ağ, Qara, Gümüşü",
+        engineFuelPh: "Məs: 2.8 Diesel, Petrol",
+        gearPh: "Məs: Avtomat / Mexanika",
+        mileagePh: "Məs: 125400",
+        yearPh: "Məs: 2022",
+        driverPh: "Sürücünün adı və soyadı",
+        destPh: "Məs: Səngəçal, Gəncə, BTC",
+        selectPrompt: "— Seçin —",
+        otherOpt: "+ Digər (Əl ilə yaz)",
+        now: "İndi",
+        checkStatus: "Yoxlama Statusu",
+        statA: "(A) Sənədlər",
+        statB: "(B) Təhlükəsizlik",
+        statC: "(C) Ümumi vəziyyət",
+        goChecklist: "Növbəti: Yoxlama siyahısı →",
+        segA: "(A) Sənədlər",
+        segB: "(B) Təhlükəsizlik",
+        segC: "(C) Vəziyyət",
+        secTitles: {
+          A: "(A) Sənədlər / Documents",
+          B: "(B) Təhlükəsizlik avadanlığı / Safety Equipment",
+          C: "(C) Avtomobilin ümumi vəziyyəti / General Vehicle Condition"
+        },
+        markAllStd: "✓ Hamısı Standard",
+        markedAllToast: "Bölmədəki bütün bəndlər Standard seçildi ✓",
+        stdBtn: "Standard",
+        nonStdBtn: "Non-std",
+        commentPh: "Qeyd / Примечания yazın...",
+        commentReq: "⚠️ 'Non-standard' seçildiyi üçün səbəb/qeyd yazılmalıdır",
+        nextB: "Növbəti: (B) Təhlükəsizlik avadanlığı →",
+        nextC: "Növbəti: (C) Avtomobilin ümumi vəziyyəti →",
+        nextSummary: "✅ Yoxlama bitdi — Növbəti: İmza və PDF →",
+        goIncomplete: "Tamamlanmamış bölməyə keç →",
+        signCardTitle: "✍️ Qeydlər və İmza",
+        lblGeneralComments: "Ümumi qeydlər (COMMENTS / Комментарии)",
+        commentsPh: "Əlavə qeydlər, çatışmazlıqlar və ya tövsiyələr...",
+        lblInspectedBy: "Yoxlayan şəxs (INSPECTED BY)",
+        inspectedByPh: "Yoxlayanın adı və soyadı",
+        lblDriverSig: "Sürücünün imzası (Driver's signature / Подпись водителя)",
+        sigPlaceholder: "Barmaq və ya mausla imza çəkin",
+        clearSig: "🗑️ İmzanı təmizlə",
+        sigCleared: "İmza təmizləndi",
+        originalSheet: "📄 Orijinal Vehicle Inspection Checklist (EN / RU)",
+        pdfDownload: "⬇️ PDF Yüklə",
+        excelExport: "📊 Excel Export",
+        pdfPrint: "🖨️ Aç / Çap et",
+        gmail: "✉️ Gmail göndər",
+        reset: "🔄 Sıfırla",
+        navInfo: "Məlumat",
+        navCheck: "Yoxlama",
+        navSummary: "İmza & PDF",
+        presetAdded: "Siyahıya əlavə olundu",
+        presetDeleted: "Siyahıdan silindi",
+        resetConfirm: "Bütün məlumatlar, yoxlama siyahısı və imza sıfırlansın?",
+        resetDone: "Bütün məlumatlar sıfırlandı",
+        pdfPrep: "PDF hazırlanır...",
+        pdfDone: "PDF yükləndi ✓",
+        excelDone: "Excel faylı yükləndi ✓",
+        gmailDesktopToast: "PDF yükləndi — Gmail açılır, faylı əlavə (Attach) edin"
+      },
+      ru: {
+        hdrSubtitle: "Осмотр автомобиля",
+        progress: "Общая готовность чек-листа",
+        ready: "Готово ✓",
+        readyPct: p => `${p}% Готово`,
+        vehicleTitle: "🚗 Данные автомобиля и водителя",
+        lblCompany: "Компания / Подрядчик (COMPANY / CONTRACTOR)",
+        lblVehicleType: "Тип автомобиля (TYPE OF VEHICLE)",
+        lblPlate: "Гос. номер (PLATE №)",
+        lblColour: "Цвет (COLOUR)",
+        lblEngineFuel: "Двигатель / Топливо (Engine / Fuel)",
+        lblGear: "КПП (GEAR)",
+        lblMileage: "Пробег (MILEAGE, км)",
+        lblYear: "Год выпуска (Yr of Manufacture)",
+        lblDate: "Дата (DATE)",
+        lblDriver: "Имя водителя (Driver's name)",
+        lblDestination: "Направление / Маршрут (Destination)",
+        companyPh: "Напр.: OLIMP UAV",
+        vehicleTypePh: "Напр.: Toyota Hilux, Mitsubishi L200",
+        platePh: "Напр.: 99-XX-123",
+        colourPh: "Напр.: Белый, Чёрный, Серебристый",
+        engineFuelPh: "Напр.: 2.8 Diesel, Petrol",
+        gearPh: "Напр.: Автомат / Механика",
+        mileagePh: "Напр.: 125400",
+        yearPh: "Напр.: 2022",
+        driverPh: "Имя и фамилия водителя",
+        destPh: "Напр.: Сангачал, Гянджа, BTC",
+        selectPrompt: "— Выберите —",
+        otherOpt: "+ Другой (Ввести вручную)",
+        now: "Сейчас",
+        checkStatus: "Статус проверки",
+        statA: "(A) Документы",
+        statB: "(B) Безопасность",
+        statC: "(C) Состояние",
+        goChecklist: "Далее: Чек-лист →",
+        segA: "(A) Документы",
+        segB: "(B) Безопасность",
+        segC: "(C) Состояние",
+        secTitles: {
+          A: "(A) Документы / Documents",
+          B: "(B) Оборудование по безопасности / Safety Equipment",
+          C: "(C) Общее состояние автомобиля / General Vehicle Condition"
+        },
+        markAllStd: "✓ Все в норме",
+        markedAllToast: "Все пункты раздела отмечены как Standard ✓",
+        stdBtn: "Норма",
+        nonStdBtn: "Не норма",
+        commentPh: "Введите примечание...",
+        commentReq: "⚠️ При выборе 'Не соответствует норме' укажите примечание",
+        nextB: "Далее: (B) Оборудование по безопасности →",
+        nextC: "Далее: (C) Общее состояние автомобиля →",
+        nextSummary: "✅ Проверка завершена — Далее: Подпись и PDF →",
+        goIncomplete: "Перейти к незавершённому разделу →",
+        signCardTitle: "✍️ Комментарии и подпись",
+        lblGeneralComments: "Комментарии (COMMENTS / Комментарии)",
+        commentsPh: "Дополнительные замечания или комментарии...",
+        lblInspectedBy: "Проверил (INSPECTED BY)",
+        inspectedByPh: "Имя и фамилия проверяющего",
+        lblDriverSig: "Подпись водителя (Driver's signature / Подпись водителя)",
+        sigPlaceholder: "Распишитесь пальцем или мышью",
+        clearSig: "🗑️ Очистить подпись",
+        sigCleared: "Подпись очищена",
+        originalSheet: "📄 Оригинальный лист Vehicle Inspection Checklist (EN / RU)",
+        pdfDownload: "⬇️ Скачать PDF",
+        excelExport: "📊 Экспорт Excel",
+        pdfPrint: "🖨️ Открыть / Печать",
+        gmail: "✉️ Отправить Gmail",
+        reset: "🔄 Сброс",
+        navInfo: "Инфо",
+        navCheck: "Чек-лист",
+        navSummary: "Подпись & PDF",
+        presetAdded: "Добавлено в список",
+        presetDeleted: "Удалено из списка",
+        resetConfirm: "Сбросить все данные, чек-лист и подпись?",
+        resetDone: "Все данные сброшены",
+        pdfPrep: "Подготовка PDF...",
+        pdfDone: "PDF скачан ✓",
+        excelDone: "Файл Excel скачан ✓",
+        gmailDesktopToast: "PDF скачан — открывается Gmail, прикрепите файл"
+      },
+      en: {
+        hdrSubtitle: "Vehicle Checklist",
+        progress: "Overall Inspection Readiness",
+        ready: "Ready ✓",
+        readyPct: p => `${p}% Ready`,
+        vehicleTitle: "🚗 Vehicle & Driver Information",
+        lblCompany: "COMPANY / CONTRACTOR",
+        lblVehicleType: "TYPE OF VEHICLE",
+        lblPlate: "PLATE №",
+        lblColour: "COLOUR",
+        lblEngineFuel: "Engine / Fuel",
+        lblGear: "GEAR",
+        lblMileage: "MILEAGE (km)",
+        lblYear: "Yr of Manufacture",
+        lblDate: "DATE",
+        lblDriver: "Driver's name",
+        lblDestination: "Destination",
+        companyPh: "e.g. OLIMP UAV",
+        vehicleTypePh: "e.g. Toyota Hilux, Mitsubishi L200",
+        platePh: "e.g. 99-XX-123",
+        colourPh: "e.g. White, Black, Silver",
+        engineFuelPh: "e.g. 2.8 Diesel, Petrol",
+        gearPh: "e.g. Automatic / Manual",
+        mileagePh: "e.g. 125400",
+        yearPh: "e.g. 2022",
+        driverPh: "Driver full name",
+        destPh: "e.g. Sangachal, Ganja, BTC",
+        selectPrompt: "— Select —",
+        otherOpt: "+ Other (Type manually)",
+        now: "Today",
+        checkStatus: "Inspection Status",
+        statA: "(A) Documents",
+        statB: "(B) Safety Equip.",
+        statC: "(C) Condition",
+        goChecklist: "Next: Inspection Checklist →",
+        segA: "(A) Documents",
+        segB: "(B) Safety",
+        segC: "(C) Condition",
+        secTitles: {
+          A: "(A) Documents / Документы",
+          B: "(B) Safety Equipment / Оборудование по безопасности",
+          C: "(C) General Vehicle condition / Общее состояние автомобиля"
+        },
+        markAllStd: "✓ All Standard",
+        markedAllToast: "All items in section marked Standard ✓",
+        stdBtn: "Standard",
+        nonStdBtn: "Non-std",
+        commentPh: "Add comment / note...",
+        commentReq: "⚠️ Comment is required when 'Non-standard' is selected",
+        nextB: "Next: (B) Safety Equipment →",
+        nextC: "Next: (C) General Vehicle Condition →",
+        nextSummary: "✅ Checklist Complete — Next: Signature & PDF →",
+        goIncomplete: "Go to incomplete section →",
+        signCardTitle: "✍️ Comments & Signature",
+        lblGeneralComments: "COMMENTS / Комментарии",
+        commentsPh: "Additional remarks, defects, or recommendations...",
+        lblInspectedBy: "INSPECTED BY",
+        inspectedByPh: "Inspector full name",
+        lblDriverSig: "Driver's signature / Подпись водителя",
+        sigPlaceholder: "Sign with finger or mouse",
+        clearSig: "🗑️ Clear Signature",
+        sigCleared: "Signature cleared",
+        originalSheet: "📄 Original Vehicle Inspection Checklist (EN / RU)",
+        pdfDownload: "⬇️ Download PDF",
+        excelExport: "📊 Excel Export",
+        pdfPrint: "🖨️ Open / Print",
+        gmail: "✉️ Send via Gmail",
+        reset: "🔄 Reset",
+        navInfo: "Info",
+        navCheck: "Checklist",
+        navSummary: "Sign & PDF",
+        presetAdded: "Saved to list",
+        presetDeleted: "Removed from list",
+        resetConfirm: "Reset all vehicle info, checklist items, and signature?",
+        resetDone: "All data reset",
+        pdfPrep: "Generating PDF...",
+        pdfDone: "PDF downloaded ✓",
+        excelDone: "Excel file downloaded ✓",
+        gmailDesktopToast: "PDF downloaded — opening Gmail, please attach the file"
+      }
+    };
+
+    const CHECKLIST_DATA = {
+      A: [
+        {
+          en: "Technical passport",
+          ru: "Технический паспорт",
+          az: "Texniki pasport (Qeydiyyat şəhadətnaməsi)",
+          pdf: "Technical passport / Технический паспорт"
+        },
+        {
+          en: "Insurance",
+          ru: "Страхование",
+          az: "Sığorta (İcbari / Kasko)",
+          pdf: "Insurance / Страхование"
+        },
+        {
+          en: "Driver's license",
+          ru: "Водительское удостоверение",
+          az: "Sürücülük vəsiqəsi",
+          pdf: "Driver's license / Водительское удостоверение"
+        },
+        {
+          en: "Power of Attorney",
+          ru: "Доверенность",
+          az: "Etibarnamə",
+          pdf: "Power of Attorney / Доверенность"
+        },
+        {
+          en: "BP driver's permit (if applicable)",
+          ru: "Допуск BP вождению автомобиля",
+          az: "BP sürücülük icazəsi (tələb olunarsa)",
+          pdf: "BP driver's permit (if applicable) / Допуск BP вождению автомобиля"
+        },
+        {
+          en: "Petrol card",
+          ru: "Топливная карта",
+          az: "Yanacaq kartı",
+          pdf: "Petrol card / Топливная карта"
+        }
+      ],
+      B: [
+        {
+          en: "First Aid Kit",
+          ru: "Аптечка первой мед. помощи",
+          az: "İlk tibbi yardım çantası (Apteçka)",
+          pdf: "First Aid Kit / Аптечка первой мед. помощи"
+        },
+        {
+          en: "Fire extinguisher",
+          ru: "Огнетушитель",
+          az: "Yanğınsöndürən balon",
+          pdf: "Fire extinguisher / Огнетушитель"
+        },
+        {
+          en: "Warning triangle",
+          ru: "Знак аварийной остановки",
+          az: "Qəza dayanma nişanı (Üçbucaq)",
+          pdf: "Warning triangle / Знак аварийной остановки"
+        },
+        {
+          en: "High Visibility (if equipped)",
+          ru: "Светоотражающий жилет (если укомплектован)",
+          az: "İşıqqaytarıcı jilet (komplektdə varsa)",
+          pdf: "High Visibility / Светоотражающий жилет (если укомплектован)"
+        },
+        {
+          en: "Jack",
+          ru: "Домкрат",
+          az: "Domkrat",
+          pdf: "Jack / Домкрат"
+        },
+        {
+          en: "Spare wheel tool",
+          ru: "Балонный ключ",
+          az: "Təkər açarı (Balon açarı)",
+          pdf: "Spare wheel tool / Балонный ключ"
+        },
+        {
+          en: "Tool Kit",
+          ru: "Инструменты",
+          az: "Alət dəsti",
+          pdf: "Tool Kit / Инструменты"
+        },
+        {
+          en: "Electrical Tyre Pump",
+          ru: "Электрический насос для шин",
+          az: "Elektrikli təkər nasosu",
+          pdf: "Electrical Tyre Pump / Электрический насос для шин"
+        },
+        {
+          en: "Flashlight",
+          ru: "Фонарь",
+          az: "Fənər",
+          pdf: "Flashlight / Фонарь"
+        },
+        {
+          en: "Tow Belt",
+          ru: "буксирный ремень",
+          az: "Yedək kəməri (Tros)",
+          pdf: "Tow Belt / буксирный ремень"
+        },
+        {
+          en: "Vehicle recorder SD card",
+          ru: "SD карта видеорегистратора",
+          az: "Videoregistratorun SD kartı",
+          pdf: "Vehicle recorder SD card / SD карта видеорегистратора"
+        },
+        {
+          en: "Video recorder working",
+          ru: "Видеорегистратор работает",
+          az: "Videoregistrator işlək vəziyyətdədir",
+          pdf: "Video recorder working / Видеорегистратор работает"
+        }
+      ],
+      C: [
+        {
+          en: "Oil level",
+          ru: "Уровень масла",
+          az: "Mühərrik yağı səviyyəsi",
+          pdf: "Oil level / Уровень масла"
+        },
+        {
+          en: "Antifreeze level",
+          ru: "Уровень антифриза",
+          az: "Antifriz səviyyəsi",
+          pdf: "Antifreeze level / Уровень антифриза"
+        },
+        {
+          en: "Brake fluid level",
+          ru: "Уровень тормозной жидкости",
+          az: "Əyləc mayesi səviyyəsi",
+          pdf: "Brake fluid level / Уровень тормозной жидкости"
+        },
+        {
+          en: "Clutch fluid level",
+          ru: "Уровень жидкости сцепления",
+          az: "Mufta (sçepleniye) mayesi səviyyəsi",
+          pdf: "Clutch fluid level / Уровень жидкости сцепления"
+        },
+        {
+          en: "Power steering fluid level",
+          ru: "Уровень жидкости гидроусилителя",
+          az: "Sükan hidrogücləndirici mayesi səviyyəsi",
+          pdf: "Power steering fluid level / Уровень жидкости гидроусилителя"
+        },
+        {
+          en: "Water level for windscreen washers",
+          ru: "Уровень воды в бачке омывателя стекол",
+          az: "Şüşəsilən çənində su səviyyəsi",
+          pdf: "Water level for windscreen washers / Уровень воды в бачке омывателя стекол"
+        },
+        {
+          en: "Horn",
+          ru: "Звуковой сигнал",
+          az: "Səs siqnalı (Klaksion)",
+          pdf: "Horn / Звуковой сигнал"
+        },
+        {
+          en: "AC/Heater",
+          ru: "Кондиционер и отопление",
+          az: "Kondisioner / İsitmə sistemi",
+          pdf: "AC/Heater / Кондиционер и отопление"
+        },
+        {
+          en: "Hand brake",
+          ru: "Ручной тормоз",
+          az: "Əl əyləci",
+          pdf: "Hand brake / Ручной тормоз"
+        }
+      ]
+    };
+
+    const CREW_LIST = [
+      "Nijat Guliyev",
+      "Elshan Ismayilov",
+      "Elvin Ismayilov",
+      "Khazar Ismayilov",
+      "Huseyn Abdullayev",
+      "Huseyn Nabiyev",
+      "Ramin Verdiyev",
+      "Ayten Guliyeva",
+      "Afat Suleymanova",
+      "Javanshir Guliyev",
+      "Ibrahim Shirinov",
+      "Islam Agakishiyev",
+      "Mahammad Safarov",
+      "Elshan Soltanov",
+      "Kanan Mirzayev",
+      "Hasan Bashirov",
+      "Togrul Hajibabazade",
+      "Hikmat Babayev",
+      "Aga Agazade",
+      "Jeyhun Guliyev",
+      "Ulvan Musayev",
+      "Telman Asadov",
+      "Mushfig Mashadiyev",
+      "Nihad Mustafazade",
+      "Vusal Mammadov",
+      "Murad Hasanzade",
+      "Heydar Ismayilov"
+    ];
+
+    const VEHICLE_PROFILES = {
+      "77-AR-486": {
+        vehicleType: "VOLKSWAGEN AMAROK",
+        colour: "White",
+        engineFuel: "2000 cc",
+        gear: "",
+        year: "2014"
+      },
+      "10-YA-929": {
+        vehicleType: "BYD LEOPARD 7",
+        colour: "Black Metallic",
+        engineFuel: "1498 cc / Plug-in Hybrid",
+        gear: "Automatic",
+        year: "2026"
+      },
+      "77-JZ-486": {
+        vehicleType: "FORD TRANSIT",
+        colour: "Dark Grey",
+        engineFuel: "1995 cc",
+        gear: "",
+        year: "2021"
+      },
+      "77-JF-981": {
+        vehicleType: "FORD TRANSIT TOURNEO",
+        colour: "Silver Metallic",
+        engineFuel: "2402 cc",
+        gear: "",
+        year: "2011"
+      },
+      "99-SE-348": {
+        vehicleType: "TOYOTA HILUX",
+        colour: "White",
+        engineFuel: "2500 cc",
+        gear: "",
+        year: "2005"
+      },
+      "90-AF-817": {
+        vehicleType: "MITSUBISHI L200",
+        colour: "Blue Metallic",
+        engineFuel: "2500 cc",
+        gear: "",
+        year: "2007"
+      },
+      "01-AG-206": {
+        vehicleType: "MITSUBISHI L200",
+        colour: "Pearl White",
+        engineFuel: "2442 cc",
+        gear: "",
+        year: "2025"
+      },
+      "77-YA-929": {
+        vehicleType: "MITSUBISHI L200",
+        colour: "Pearl White",
+        engineFuel: "2442 cc",
+        gear: "",
+        year: "2025"
+      },
+      "10-YN-929": {
+        vehicleType: "MITSUBISHI L200",
+        colour: "Pearl White",
+        engineFuel: "2442 cc",
+        gear: "",
+        year: "2026"
+      }
+    };
+
+    const VEHICLE_MODELS = [...new Set(Object.values(VEHICLE_PROFILES).map(v => v.vehicleType))];
+
+    const GEAR_OPTIONS = ["Automatic", "Manual", "4WD Automatic", "4WD Manual"];
+
+    const DEFAULT_PRESETS = {
+      company: ["OLIMP UAV", "BP"],
+      colour: ["White", "Pearl White", "Black Metallic", "Dark Grey", "Silver Metallic", "Blue Metallic", "Black", "Grey", "Red"],
+      engineFuel: ["2442 cc", "2500 cc", "2402 cc", "2000 cc", "1995 cc", "1498 cc / Plug-in Hybrid", "Diesel", "Petrol", "Hybrid"]
+    };
+
+    const STORAGE_KEY = "olimp_vehicle_inspection_v1";
+    const PRESETS_KEY = "olimp_vehicle_presets_v1";
+
+    function loadPresets() {
+      try {
+        const raw = localStorage.getItem(PRESETS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            company: Array.isArray(parsed.company) ? parsed.company : [...DEFAULT_PRESETS.company],
+            colour: Array.isArray(parsed.colour) ? parsed.colour : [...DEFAULT_PRESETS.colour],
+            engineFuel: Array.isArray(parsed.engineFuel) ? parsed.engineFuel : [...DEFAULT_PRESETS.engineFuel]
+          };
+        }
+      } catch {}
+      return {
+        company: [...DEFAULT_PRESETS.company],
+        colour: [...DEFAULT_PRESETS.colour],
+        engineFuel: [...DEFAULT_PRESETS.engineFuel]
+      };
+    }
+
+    let customPresets = loadPresets();
+    function savePresetsStorage() {
+      localStorage.setItem(PRESETS_KEY, JSON.stringify(customPresets));
+    }
+
+    function defaultState() {
+      return {
+        lang: "az",
+        info: {
+          company: "OLIMP UAV",
+          vehicleType: "",
+          plateNo: "",
+          colour: "",
+          engineFuel: "",
+          gear: "",
+          mileage: "",
+          yearOfManufacture: "",
+          driverName: "",
+          date: new Date().toISOString().slice(0, 10),
+          destination: "",
+          generalComments: "",
+          inspectedBy: ""
+        },
+        checks: {}, // key: "A_0" -> { status: "std" | "nonstd", comment: "", showNote: false }
+        driverSignature: "" // PNG Data URL
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const def = defaultState();
+          return {
+            lang: parsed.lang || def.lang,
+            info: { ...def.info, ...(parsed.info || {}) },
+            checks: parsed.checks || {},
+            driverSignature: parsed.driverSignature || ""
+          };
+        }
+      } catch {}
+      return defaultState();
+    }
+
+    let state = loadState();
+    let currentSection = "A";
+
+    function t(key) {
+      return (I18N[state.lang] && I18N[state.lang][key]) ?? I18N.en[key] ?? key;
+    }
+
+    function persist() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    /* ==========================================
+       LANGUAGE SWITCHING
+       ========================================== */
+    function setLang(lang) {
+      state.lang = lang;
+      persist();
+      applyLanguage();
+      renderChecklist();
+      renderSummary();
+    }
+
+    function applyLanguage() {
+      document.documentElement.lang = state.lang;
+      ["az", "ru", "en"].forEach(l => {
+        document.getElementById(`lang-${l}`).classList.toggle("active", state.lang === l);
+      });
+
+      document.getElementById("hdrSubtitle").textContent = t("hdrSubtitle");
+      document.getElementById("lblProgress").textContent = t("progress");
+      document.getElementById("lblVehicleTitle").textContent = t("vehicleTitle");
+      document.getElementById("lblCompany").textContent = t("lblCompany");
+      document.getElementById("lblVehicleType").textContent = t("lblVehicleType");
+      document.getElementById("lblPlate").textContent = t("lblPlate");
+      document.getElementById("lblColour").textContent = t("lblColour");
+      document.getElementById("lblEngineFuel").textContent = t("lblEngineFuel");
+      document.getElementById("lblGear").textContent = t("lblGear");
+      document.getElementById("lblMileage").textContent = t("lblMileage");
+      document.getElementById("lblYear").textContent = t("lblYear");
+      document.getElementById("lblDate").textContent = t("lblDate");
+      document.getElementById("lblDriver").textContent = t("lblDriver");
+      document.getElementById("lblDestination").textContent = t("lblDestination");
+
+      document.getElementById("company").placeholder = t("companyPh");
+      document.getElementById("vehicleType").placeholder = t("vehicleTypePh");
+      document.getElementById("plateNo").placeholder = t("platePh");
+      document.getElementById("colour").placeholder = t("colourPh");
+      document.getElementById("engineFuel").placeholder = t("engineFuelPh");
+      document.getElementById("gear").placeholder = t("gearPh");
+      document.getElementById("mileage").placeholder = t("mileagePh");
+      document.getElementById("yearOfManufacture").placeholder = t("yearPh");
+      document.getElementById("driverName").placeholder = t("driverPh");
+      document.getElementById("destination").placeholder = t("destPh");
+
+      document.querySelectorAll(".btnNow").forEach(b => b.textContent = t("now"));
+
+      document.getElementById("lblCheckStatus").textContent = t("checkStatus");
+      document.getElementById("lblStatA").textContent = t("statA");
+      document.getElementById("lblStatB").textContent = t("statB");
+      document.getElementById("lblStatC").textContent = t("statC");
+      document.getElementById("btnGoChecklist").textContent = t("goChecklist");
+
+      document.getElementById("segLblA").textContent = t("segA");
+      document.getElementById("segLblB").textContent = t("segB");
+      document.getElementById("segLblC").textContent = t("segC");
+      document.getElementById("btnMarkAllStd").textContent = t("markAllStd");
+
+      document.getElementById("lblSignCardTitle").textContent = t("signCardTitle");
+      document.getElementById("lblGeneralComments").textContent = t("lblGeneralComments");
+      document.getElementById("generalComments").placeholder = t("commentsPh");
+      document.getElementById("lblInspectedBy").textContent = t("lblInspectedBy");
+      document.getElementById("inspectedBy").placeholder = t("inspectedByPh");
+      document.getElementById("lblDriverSig").textContent = t("lblDriverSig");
+      document.getElementById("sigPlaceholder").textContent = t("sigPlaceholder");
+      document.getElementById("btnClearSig").textContent = t("clearSig");
+
+      document.getElementById("lblOriginalSheet").textContent = t("originalSheet");
+      document.getElementById("btnPdfDownload").textContent = t("pdfDownload");
+      document.getElementById("btnExcelExport").textContent = t("excelExport");
+      document.getElementById("btnPdfPrint").textContent = t("pdfPrint");
+      document.getElementById("btnGmail").textContent = t("gmail");
+      document.getElementById("btnResetSum").textContent = t("reset");
+
+      document.getElementById("navLblInfo").textContent = t("navInfo");
+      document.getElementById("navLblCheck").textContent = t("navCheck");
+      document.getElementById("navLblSummary").textContent = t("navSummary");
+
+      populateAllSelects();
+      updateStats();
+    }
+
+    /* ==========================================
+       DROPDOWNS & PRESETS
+       ========================================== */
+    const PRESET_FIELDS = [
+      { key: "company", delBtn: "btnDelCompany" },
+      { key: "colour", delBtn: "btnDelColour" },
+      { key: "engineFuel", delBtn: "btnDelEngineFuel" }
+    ];
+
+    function ensurePresetValue(fieldKey, val) {
+      if (!val) return;
+      if (!customPresets[fieldKey]) customPresets[fieldKey] = [];
+      if (!customPresets[fieldKey].includes(val)) {
+        customPresets[fieldKey].push(val);
+      }
+    }
+
+    function applyVehicleProfile(plate) {
+      const prof = VEHICLE_PROFILES[plate];
+      if (!prof) return;
+
+      state.info.plateNo = plate;
+      state.info.vehicleType = prof.vehicleType || "";
+      state.info.colour = prof.colour || "";
+      state.info.engineFuel = prof.engineFuel || "";
+      state.info.gear = prof.gear || "";
+      state.info.yearOfManufacture = prof.year || "";
+
+      ensurePresetValue("colour", state.info.colour);
+      ensurePresetValue("engineFuel", state.info.engineFuel);
+
+      document.getElementById("plateNo").value = state.info.plateNo;
+      document.getElementById("vehicleType").value = state.info.vehicleType;
+      document.getElementById("colour").value = state.info.colour;
+      document.getElementById("engineFuel").value = state.info.engineFuel;
+      document.getElementById("gear").value = state.info.gear;
+      document.getElementById("yearOfManufacture").value = state.info.yearOfManufacture;
+
+      populateAllSelects();
+    }
+
+    function populateVehicleSelects() {
+      const mSel = document.getElementById("vehicleType-select");
+      const mInp = document.getElementById("vehicleType");
+      const curModel = state.info.vehicleType || "";
+
+      mSel.innerHTML = `<option value="">${t("selectPrompt")}</option>` +
+        VEHICLE_MODELS.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("") +
+        `<option value="__other__">${t("otherOpt")}</option>`;
+
+      if (!curModel) {
+        mSel.value = "";
+        mInp.style.display = "none";
+      } else if (VEHICLE_MODELS.includes(curModel)) {
+        mSel.value = curModel;
+        mInp.value = curModel;
+        mInp.style.display = "none";
+      } else {
+        mSel.value = "__other__";
+        mInp.value = curModel;
+        mInp.style.display = "block";
+      }
+
+      populatePlateSelect();
+    }
+
+    function populatePlateSelect() {
+      const pSel = document.getElementById("plate-select");
+      const pInp = document.getElementById("plateNo");
+      const curPlate = state.info.plateNo || "";
+      const plates = Object.keys(VEHICLE_PROFILES);
+
+      pSel.innerHTML = `<option value="">${t("selectPrompt")}</option>` +
+        plates.map(p => {
+          const v = VEHICLE_PROFILES[p];
+          return `<option value="${escapeHtml(p)}">${escapeHtml(p)} — ${escapeHtml(v.vehicleType)} (${escapeHtml(v.year)})</option>`;
+        }).join("") +
+        `<option value="__other__">${t("otherOpt")}</option>`;
+
+      if (!curPlate) {
+        pSel.value = "";
+        pInp.value = "";
+        pInp.style.display = "none";
+      } else if (plates.includes(curPlate)) {
+        pSel.value = curPlate;
+        pInp.value = curPlate;
+        pInp.style.display = "none";
+      } else {
+        pSel.value = "__other__";
+        pInp.value = curPlate;
+        pInp.style.display = "block";
+      }
+    }
+
+    function onVehicleModelChange() {
+      const mSel = document.getElementById("vehicleType-select");
+      const mInp = document.getElementById("vehicleType");
+
+      if (mSel.value === "__other__") {
+        mInp.style.display = "block";
+        mInp.value = "";
+        state.info.vehicleType = "";
+        mInp.focus();
+      } else {
+        mInp.style.display = "none";
+        mInp.value = mSel.value;
+        state.info.vehicleType = mSel.value;
+
+        const matchingPlates = Object.keys(VEHICLE_PROFILES).filter(
+          p => VEHICLE_PROFILES[p].vehicleType === mSel.value
+        );
+        if (matchingPlates.length === 1) {
+          applyVehicleProfile(matchingPlates[0]);
+        }
+      }
+      saveInfo();
+    }
+
+    function onPlateSelectChange() {
+      const pSel = document.getElementById("plate-select");
+      const pInp = document.getElementById("plateNo");
+
+      if (pSel.value === "__other__") {
+        pInp.style.display = "block";
+        pInp.value = "";
+        pInp.focus();
+      } else if (pSel.value && VEHICLE_PROFILES[pSel.value]) {
+        pInp.style.display = "none";
+        applyVehicleProfile(pSel.value);
+      } else {
+        pInp.style.display = "none";
+        pInp.value = "";
+      }
+      saveInfo();
+    }
+
+    function populatePresetSelect(fieldKey, delBtnId) {
+      const sel = document.getElementById(`${fieldKey}-select`);
+      const customRow = document.getElementById(`${fieldKey}-custom-row`);
+      const inp = document.getElementById(fieldKey);
+      const delBtn = document.getElementById(delBtnId);
+      const list = customPresets[fieldKey] || [];
+      const curVal = state.info[fieldKey] || "";
+
+      sel.innerHTML = `<option value="">${t("selectPrompt")}</option>` +
+        list.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("") +
+        `<option value="__other__">${t("otherOpt")}</option>`;
+
+      if (!curVal) {
+        sel.value = "";
+        customRow.style.display = "none";
+        if (delBtn) delBtn.style.display = "none";
+      } else if (list.includes(curVal)) {
+        sel.value = curVal;
+        inp.value = curVal;
+        customRow.style.display = "none";
+        if (delBtn) delBtn.style.display = "inline-flex";
+      } else {
+        sel.value = "__other__";
+        inp.value = curVal;
+        customRow.style.display = "flex";
+        if (delBtn) delBtn.style.display = "none";
+      }
+    }
+
+    function onPresetSelectChange(fieldKey) {
+      const cfg = PRESET_FIELDS.find(p => p.key === fieldKey);
+      const sel = document.getElementById(`${fieldKey}-select`);
+      const customRow = document.getElementById(`${fieldKey}-custom-row`);
+      const inp = document.getElementById(fieldKey);
+      const delBtn = cfg ? document.getElementById(cfg.delBtn) : null;
+
+      if (sel.value === "__other__") {
+        customRow.style.display = "flex";
+        if (delBtn) delBtn.style.display = "none";
+        inp.value = "";
+        inp.focus();
+      } else {
+        customRow.style.display = "none";
+        inp.value = sel.value;
+        if (delBtn) delBtn.style.display = sel.value ? "inline-flex" : "none";
+      }
+      saveInfo();
+    }
+
+    function saveCustomPreset(fieldKey) {
+      const cfg = PRESET_FIELDS.find(p => p.key === fieldKey);
+      const inp = document.getElementById(fieldKey);
+      const val = inp.value.trim();
+      if (!val) return;
+      if (!customPresets[fieldKey].includes(val)) {
+        customPresets[fieldKey].push(val);
+        savePresetsStorage();
+        showToast(t("presetAdded"));
+      }
+      state.info[fieldKey] = val;
+      persist();
+      populatePresetSelect(fieldKey, cfg.delBtn);
+      renderSummary();
+    }
+
+    function deleteSelectedPreset(fieldKey) {
+      const cfg = PRESET_FIELDS.find(p => p.key === fieldKey);
+      const sel = document.getElementById(`${fieldKey}-select`);
+      const val = sel.value;
+      if (!val || val === "__other__") return;
+      customPresets[fieldKey] = customPresets[fieldKey].filter(x => x !== val);
+      savePresetsStorage();
+      state.info[fieldKey] = "";
+      document.getElementById(fieldKey).value = "";
+      persist();
+      populatePresetSelect(fieldKey, cfg.delBtn);
+      renderSummary();
+      showToast(t("presetDeleted"));
+    }
+
+    function populateGearSelect() {
+      const sel = document.getElementById("gear-select");
+      const inp = document.getElementById("gear");
+      const curVal = state.info.gear || "";
+      sel.innerHTML = `<option value="">${t("selectPrompt")}</option>` +
+        GEAR_OPTIONS.map(g => `<option value="${g}">${g}</option>`).join("") +
+        `<option value="__other__">${t("otherOpt")}</option>`;
+
+      if (!curVal) {
+        sel.value = "";
+        inp.style.display = "none";
+      } else if (GEAR_OPTIONS.includes(curVal)) {
+        sel.value = curVal;
+        inp.value = curVal;
+        inp.style.display = "none";
+      } else {
+        sel.value = "__other__";
+        inp.value = curVal;
+        inp.style.display = "block";
+      }
+    }
+
+    function onGearSelectChange() {
+      const sel = document.getElementById("gear-select");
+      const inp = document.getElementById("gear");
+      if (sel.value === "__other__") {
+        inp.style.display = "block";
+        inp.value = "";
+        inp.focus();
+      } else {
+        inp.style.display = "none";
+        inp.value = sel.value;
+      }
+      saveInfo();
+    }
+
+    function populateCrewSelect(role) {
+      const sel = document.getElementById(`${role}-select`);
+      const inpId = role === "driver" ? "driverName" : "inspectedBy";
+      const inp = document.getElementById(inpId);
+      const curVal = state.info[inpId] || "";
+
+      sel.innerHTML = `<option value="">${t("selectPrompt")}</option>` +
+        CREW_LIST.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("") +
+        `<option value="__other__">${t("otherOpt")}</option>`;
+
+      if (!curVal) {
+        sel.value = "";
+        inp.style.display = "none";
+      } else if (CREW_LIST.includes(curVal)) {
+        sel.value = curVal;
+        inp.value = curVal;
+        inp.style.display = "none";
+      } else {
+        sel.value = "__other__";
+        inp.value = curVal;
+        inp.style.display = "block";
+      }
+    }
+
+    function onCrewSelectChange(role) {
+      const sel = document.getElementById(`${role}-select`);
+      const inpId = role === "driver" ? "driverName" : "inspectedBy";
+      const inp = document.getElementById(inpId);
+      if (sel.value === "__other__") {
+        inp.style.display = "block";
+        inp.value = "";
+        inp.focus();
+      } else {
+        inp.style.display = "none";
+        inp.value = sel.value;
+      }
+      saveInfo();
+    }
+
+    function populateAllSelects() {
+      PRESET_FIELDS.forEach(p => populatePresetSelect(p.key, p.delBtn));
+      populateVehicleSelects();
+      populateGearSelect();
+      populateCrewSelect("driver");
+      populateCrewSelect("inspector");
+    }
+
+    /* ==========================================
+       INFO HYDRATE & SAVE
+       ========================================== */
+    function hydrateInfo() {
+      document.getElementById("company").value = state.info.company || "";
+      document.getElementById("vehicleType").value = state.info.vehicleType || "";
+      document.getElementById("plateNo").value = state.info.plateNo || "";
+      document.getElementById("colour").value = state.info.colour || "";
+      document.getElementById("engineFuel").value = state.info.engineFuel || "";
+      document.getElementById("gear").value = state.info.gear || "";
+      document.getElementById("mileage").value = state.info.mileage || "";
+      document.getElementById("yearOfManufacture").value = state.info.yearOfManufacture || "";
+      document.getElementById("driverName").value = state.info.driverName || "";
+      document.getElementById("date").value = state.info.date || "";
+      document.getElementById("destination").value = state.info.destination || "";
+      document.getElementById("generalComments").value = state.info.generalComments || "";
+      document.getElementById("inspectedBy").value = state.info.inspectedBy || "";
+      populateAllSelects();
+    }
+
+    function saveInfo() {
+      state.info.company = document.getElementById("company").value.trim();
+      state.info.vehicleType = document.getElementById("vehicleType").value.trim();
+      state.info.plateNo = document.getElementById("plateNo").value.trim().toUpperCase();
+      state.info.colour = document.getElementById("colour").value.trim();
+      state.info.engineFuel = document.getElementById("engineFuel").value.trim();
+      state.info.gear = document.getElementById("gear").value.trim();
+      state.info.mileage = document.getElementById("mileage").value.trim();
+      state.info.yearOfManufacture = document.getElementById("yearOfManufacture").value.trim();
+      state.info.driverName = document.getElementById("driverName").value.trim();
+      state.info.date = document.getElementById("date").value;
+      state.info.destination = document.getElementById("destination").value.trim();
+      state.info.generalComments = document.getElementById("generalComments").value;
+      state.info.inspectedBy = document.getElementById("inspectedBy").value.trim();
+      persist();
+      renderSummary();
+    }
+
+    function setTodayDate() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      document.getElementById("date").value = `${yyyy}-${mm}-${dd}`;
+      saveInfo();
+    }
+
+    /* ==========================================
+       NAVIGATION
+       ========================================== */
+    function switchTab(tab) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(`tab-${tab}`).classList.add("active");
+      document.getElementById(`nav-${tab}`).classList.add("active");
+      document.querySelector(".app-content").scrollTop = 0;
+
+      if (tab === "summary") {
+        renderSummary();
+        resizeSignatureCanvas();
+        requestAnimationFrame(() => fitPdfZoom());
+      }
+    }
+
+    /* ==========================================
+       CHECKLIST LOGIC
+       ========================================== */
+    function switchCheckSection(sec) {
+      currentSection = sec;
+      ["A", "B", "C"].forEach(s => {
+        document.getElementById(`seg-${s}`).classList.toggle("active", s === sec);
+      });
+      renderChecklist();
+      document.querySelector(".app-content").scrollTop = 0;
+    }
+
+    function isItemDone(entry) {
+      if (!entry) return false;
+      if (entry.status === "std") return true;
+      if (entry.status === "nonstd" && (entry.comment || "").trim().length > 0) return true;
+      return false;
+    }
+
+    function countSection(secKey) {
+      const items = CHECKLIST_DATA[secKey];
+      let done = 0;
+      items.forEach((_, idx) => {
+        if (isItemDone(state.checks[`${secKey}_${idx}`])) done++;
+      });
+      return { done, total: items.length };
+    }
+
+    function allChecklistDone() {
+      return ["A", "B", "C"].every(s => {
+        const c = countSection(s);
+        return c.done === c.total;
+      });
+    }
+
+    function setItemStatus(secKey, idx, status) {
+      const key = `${secKey}_${idx}`;
+      const prev = state.checks[key] || { status: "", comment: "", showNote: false };
+      if (prev.status === status) {
+        prev.status = "";
+      } else {
+        prev.status = status;
+      }
+      state.checks[key] = prev;
+      persist();
+      renderChecklist();
+      updateStats();
+    }
+
+    function toggleItemNote(secKey, idx) {
+      const key = `${secKey}_${idx}`;
+      const prev = state.checks[key] || { status: "", comment: "", showNote: false };
+      prev.showNote = !prev.showNote;
+      state.checks[key] = prev;
+      persist();
+      renderChecklist();
+    }
+
+    function setItemComment(secKey, idx, val) {
+      const key = `${secKey}_${idx}`;
+      const prev = state.checks[key] || { status: "", comment: "", showNote: true };
+      prev.comment = val;
+      state.checks[key] = prev;
+      persist();
+      updateStats();
+
+      const itemEl = document.getElementById(`item-${key}`);
+      if (itemEl && prev.status === "nonstd") {
+        const missing = val.trim().length === 0;
+        itemEl.classList.toggle("status-nonstd-missing", missing);
+        itemEl.classList.toggle("status-nonstd", !missing);
+        const reqEl = itemEl.querySelector(".req-msg");
+        if (reqEl) reqEl.style.display = missing ? "block" : "none";
+      }
+      renderNextStepButton();
+    }
+
+    function markSectionStandard() {
+      const items = CHECKLIST_DATA[currentSection];
+      items.forEach((_, idx) => {
+        const key = `${currentSection}_${idx}`;
+        const prev = state.checks[key] || { status: "", comment: "", showNote: false };
+        if (!prev.status) {
+          prev.status = "std";
+          state.checks[key] = prev;
+        }
+      });
+      persist();
+      renderChecklist();
+      updateStats();
+      showToast(t("markedAllToast"));
+    }
+
+    function renderChecklist() {
+      const sec = currentSection;
+      document.getElementById("sectionHeading").textContent = t("secTitles")[sec];
+      const container = document.getElementById("checklistContainer");
+      const items = CHECKLIST_DATA[sec];
+
+      container.innerHTML = items.map((itemObj, idx) => {
+        const key = `${sec}_${idx}`;
+        const entry = state.checks[key] || { status: "", comment: "", showNote: false };
+        const isStd = entry.status === "std";
+        const isNonStd = entry.status === "nonstd";
+        const hasComment = (entry.comment || "").trim().length > 0;
+        const missingComment = isNonStd && !hasComment;
+        const showCommentBox = isNonStd || entry.showNote || hasComment;
+
+        let cls = "check-item";
+        if (isStd) cls += " status-std";
+        else if (missingComment) cls += " status-nonstd-missing";
+        else if (isNonStd) cls += " status-nonstd";
+
+        const label = itemObj[state.lang] || itemObj.en;
+
+        return `
+          <div class="${cls}" id="item-${key}">
+            <div class="check-top-row">
+              <span class="check-num">${idx + 1}.</span>
+              <span class="check-label">${escapeHtml(label)}</span>
+              <div class="yn-group">
+                <button type="button" class="yn-btn std ${isStd ? "active" : ""}" onclick="setItemStatus('${sec}', ${idx}, 'std')">${t("stdBtn")}</button>
+                <button type="button" class="yn-btn nonstd ${isNonStd ? "active" : ""}" onclick="setItemStatus('${sec}', ${idx}, 'nonstd')">${t("nonStdBtn")}</button>
+                <button type="button" class="note-toggle-btn ${hasComment ? "has-note" : ""}" onclick="toggleItemNote('${sec}', ${idx})" title="Comment">💬</button>
+              </div>
+            </div>
+            ${showCommentBox ? `
+              <div class="comment-wrap">
+                <input type="text" value="${escapeHtml(entry.comment || "")}" placeholder="${escapeHtml(t("commentPh"))}" oninput="setItemComment('${sec}', ${idx}, this.value)" />
+                ${isNonStd ? `<div class="req-msg" style="display:${missingComment ? "block" : "none"};">${t("commentReq")}</div>` : ""}
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }).join("");
+
+      renderNextStepButton();
+    }
+
+    function renderNextStepButton() {
+      const wrap = document.getElementById("nextStepWrap");
+      const secCount = countSection(currentSection);
+      if (secCount.done < secCount.total) {
+        wrap.innerHTML = "";
+        return;
+      }
+
+      if (currentSection === "A") {
+        wrap.innerHTML = `<button class="btn btn-primary btn-full" onclick="switchCheckSection('B')">${t("nextB")}</button>`;
+      } else if (currentSection === "B") {
+        wrap.innerHTML = `<button class="btn btn-primary btn-full" onclick="switchCheckSection('C')">${t("nextC")}</button>`;
+      } else if (allChecklistDone()) {
+        wrap.innerHTML = `<button class="btn btn-success btn-full" onclick="switchTab('summary')">${t("nextSummary")}</button>`;
+      } else {
+        const nextIncomplete = ["A", "B", "C"].find(s => {
+          const c = countSection(s);
+          return c.done < c.total;
+        });
+        wrap.innerHTML = `<button class="btn btn-warning btn-full" onclick="switchCheckSection('${nextIncomplete}')">${t("goIncomplete")}</button>`;
+      }
+    }
+
+    function updateStats() {
+      const a = countSection("A");
+      const b = countSection("B");
+      const c = countSection("C");
+      const totalDone = a.done + b.done + c.done;
+      const totalAll = a.total + b.total + c.total;
+      const pct = Math.round((totalDone / totalAll) * 100);
+
+      document.getElementById("progressText").textContent = `${totalDone} / ${totalAll} (${pct}%)`;
+      document.getElementById("progressFill").style.width = `${pct}%`;
+
+      const pill = document.getElementById("readyPill");
+      if (pct === 100) {
+        pill.textContent = t("ready");
+        pill.classList.add("ready");
+      } else {
+        pill.textContent = t("readyPct")(pct);
+        pill.classList.remove("ready");
+      }
+
+      document.getElementById("cnt-A").textContent = `${a.done}/${a.total}`;
+      document.getElementById("cnt-B").textContent = `${b.done}/${b.total}`;
+      document.getElementById("cnt-C").textContent = `${c.done}/${c.total}`;
+
+      document.getElementById("seg-A").classList.toggle("done", a.done === a.total);
+      document.getElementById("seg-B").classList.toggle("done", b.done === b.total);
+      document.getElementById("seg-C").classList.toggle("done", c.done === c.total);
+
+      document.getElementById("stat-A").textContent = `${a.done} / ${a.total}`;
+      document.getElementById("stat-B").textContent = `${b.done} / ${b.total}`;
+      document.getElementById("stat-C").textContent = `${c.done} / ${c.total}`;
+    }
+
+    /* ==========================================
+       SIGNATURE PAD (TOUCH + MOUSE)
+       ========================================== */
+    const sigCanvas = document.getElementById("sigCanvas");
+    const sigCtx = sigCanvas.getContext("2d");
+    let sigDrawing = false;
+
+    function resizeSignatureCanvas() {
+      const rect = sigCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      sigCanvas.width = Math.round(rect.width * dpr);
+      sigCanvas.height = Math.round(rect.height * dpr);
+      sigCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sigCtx.lineCap = "round";
+      sigCtx.lineJoin = "round";
+      sigCtx.lineWidth = 2.2;
+      sigCtx.strokeStyle = "#0f172a";
+
+      if (state.driverSignature) {
+        const img = new Image();
+        img.onload = () => {
+          sigCtx.clearRect(0, 0, rect.width, rect.height);
+          sigCtx.drawImage(img, 0, 0, rect.width, rect.height);
+        };
+        img.src = state.driverSignature;
+        document.getElementById("sigPlaceholder").style.display = "none";
+      } else {
+        document.getElementById("sigPlaceholder").style.display = "flex";
+      }
+    }
+
+    function getSigPoint(e) {
+      const rect = sigCanvas.getBoundingClientRect();
+      const src = e.touches && e.touches.length ? e.touches[0] : e;
+      return {
+        x: src.clientX - rect.left,
+        y: src.clientY - rect.top
+      };
+    }
+
+    function startSig(e) {
+      e.preventDefault();
+      sigDrawing = true;
+      document.getElementById("sigPlaceholder").style.display = "none";
+      const pt = getSigPoint(e);
+      sigCtx.beginPath();
+      sigCtx.moveTo(pt.x, pt.y);
+    }
+
+    function moveSig(e) {
+      if (!sigDrawing) return;
+      e.preventDefault();
+      const pt = getSigPoint(e);
+      sigCtx.lineTo(pt.x, pt.y);
+      sigCtx.stroke();
+    }
+
+    function endSig() {
+      if (!sigDrawing) return;
+      sigDrawing = false;
+      sigCtx.closePath();
+      state.driverSignature = sigCanvas.toDataURL("image/png");
+      persist();
+      renderSummary();
+    }
+
+    sigCanvas.addEventListener("mousedown", startSig);
+    sigCanvas.addEventListener("mousemove", moveSig);
+    window.addEventListener("mouseup", endSig);
+
+    sigCanvas.addEventListener("touchstart", startSig, { passive: false });
+    sigCanvas.addEventListener("touchmove", moveSig, { passive: false });
+    sigCanvas.addEventListener("touchend", endSig);
+
+    function clearSignature() {
+      const rect = sigCanvas.getBoundingClientRect();
+      sigCtx.clearRect(0, 0, rect.width || sigCanvas.width, rect.height || sigCanvas.height);
+      state.driverSignature = "";
+      document.getElementById("sigPlaceholder").style.display = "flex";
+      persist();
+      renderSummary();
+      showToast(t("sigCleared"));
+    }
+
+    /* ==========================================
+       EXACT 1:1 VEHICLE INSPECTION SHEET RENDER
+       ========================================== */
+    function renderPdfSectionRows(secKey) {
+      return CHECKLIST_DATA[secKey].map((itemObj, idx) => {
+        const entry = state.checks[`${secKey}_${idx}`] || {};
+        const isStd = entry.status === "std";
+        const isNonStd = entry.status === "nonstd";
+        const comment = (entry.comment || "").trim();
+
+        return `
+          <tr>
+            <td class="veh-q-num">${idx + 1}.</td>
+            <td class="veh-q-text">${escapeHtml(itemObj.pdf)}</td>
+            <td class="veh-chk-cell"><span class="veh-box ${isStd ? "mark-std" : ""}">${isStd ? "✓" : ""}</span></td>
+            <td class="veh-chk-cell"><span class="veh-box ${isNonStd ? "mark-nonstd" : ""}">${isNonStd ? "✓" : ""}</span></td>
+            <td class="veh-comment-cell">${escapeHtml(comment)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderSummary() {
+      document.getElementById("pdf-company").textContent = state.info.company || "";
+      document.getElementById("pdf-engineFuel").textContent = state.info.engineFuel || "";
+      document.getElementById("pdf-vehicleType").textContent = state.info.vehicleType || "";
+      document.getElementById("pdf-gear").textContent = state.info.gear || "";
+      document.getElementById("pdf-plateNo").textContent = state.info.plateNo || "";
+      document.getElementById("pdf-mileage").textContent = state.info.mileage ? `${state.info.mileage} km` : "";
+      document.getElementById("pdf-colour").textContent = state.info.colour || "";
+      document.getElementById("pdf-year").textContent = state.info.yearOfManufacture || "";
+      document.getElementById("pdf-driverName").textContent = state.info.driverName || "";
+      document.getElementById("pdf-date").textContent = state.info.date || "";
+      document.getElementById("pdf-destination").textContent = state.info.destination || "";
+
+      const colHeaderHtml = `
+        <tr class="veh-col-head">
+          <th colspan="2">QUESTIONS:</th>
+          <th>Standard /<br>Соответствует норме</th>
+          <th>Non-standard / Не<br>соответствует норме</th>
+          <th>Comment /<br>Примечания</th>
+        </tr>
+      `;
+
+      const tbody = document.getElementById("pdf-checklist-body");
+      tbody.innerHTML = `
+        <tr class="veh-band-row"><td colspan="5">VEHICLE INSPECTION:</td></tr>
+        ${colHeaderHtml}
+        <tr class="veh-sec-row">
+          <td class="veh-sec-letter">(A)</td>
+          <td>Documents / Документы</td>
+          <td></td><td></td><td></td>
+        </tr>
+        ${renderPdfSectionRows("A")}
+        <tr class="veh-sec-row">
+          <td class="veh-sec-letter">(B)</td>
+          <td>Safety Equipment / Оборудование по безопасности</td>
+          <td></td><td></td><td></td>
+        </tr>
+        ${renderPdfSectionRows("B")}
+        <tr class="veh-band-contd"><td colspan="5">VEHICLE INSPECTION (contd):</td></tr>
+        ${colHeaderHtml}
+        <tr class="veh-sec-row">
+          <td class="veh-sec-letter">(C)</td>
+          <td colspan="4">General Vehicle condition / Общее состояние автомобиля</td>
+        </tr>
+        ${renderPdfSectionRows("C")}
+      `;
+
+      document.getElementById("pdf-comments").textContent = state.info.generalComments || "";
+      document.getElementById("pdf-inspectedBy").textContent = state.info.inspectedBy || "";
+
+      const sigWrap = document.getElementById("pdf-driverSigWrap");
+      if (state.driverSignature) {
+        sigWrap.innerHTML = `<img src="${state.driverSignature}" class="veh-sign-img" alt="Driver signature" />`;
+      } else {
+        sigWrap.innerHTML = "";
+      }
+    }
+
+    /* ==========================================
+       PDF PREVIEW ZOOM IN / OUT + PINCH TO ZOOM
+       ========================================== */
+    let pdfZoom = 1;
+
+    function setPdfZoom(scale) {
+      pdfZoom = Math.min(2.0, Math.max(0.35, Number(scale.toFixed(2))));
+      const sheet = document.getElementById("vehiclePdfSheet");
+      const wrap = document.getElementById("sheetZoomWrap");
+      const pctEl = document.getElementById("pdfZoomPct");
+      if (!sheet || !wrap) return;
+      sheet.style.transform = `scale(${pdfZoom})`;
+      const baseH = sheet.offsetHeight || 1120;
+      wrap.style.width = `${Math.round(794 * pdfZoom)}px`;
+      wrap.style.height = `${Math.round(baseH * pdfZoom)}px`;
+      if (pctEl) pctEl.textContent = `${Math.round(pdfZoom * 100)}%`;
+    }
+
+    function adjustPdfZoom(delta) {
+      setPdfZoom(pdfZoom + delta);
+    }
+
+    function fitPdfZoom() {
+      const scroller = document.getElementById("sheetPreviewScroll");
+      if (!scroller) return;
+      const avail = Math.max(280, scroller.clientWidth - 20);
+      setPdfZoom(Math.min(1, avail / 794));
+    }
+
+    (function initPinchZoom() {
+      let startDist = 0;
+      let startZoom = 1;
+      const el = document.getElementById("sheetPreviewScroll");
+      if (!el) return;
+      el.addEventListener("touchstart", e => {
+        if (e.touches.length === 2) {
+          startDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          startZoom = pdfZoom;
+        }
+      }, { passive: true });
+      el.addEventListener("touchmove", e => {
+        if (e.touches.length === 2 && startDist > 0) {
+          e.preventDefault();
+          const curDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          setPdfZoom(startZoom * (curDist / startDist));
+        }
+      }, { passive: false });
+      el.addEventListener("touchend", () => { startDist = 0; });
+    })();
+
+    /* ==========================================
+       PDF, EXCEL, PRINT & GMAIL EXPORTS
+       ========================================== */
+    function getPdfOptions() {
+      return {
+        margin: 0,
+        image: { type: "jpeg", quality: 0.96 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          x: 0,
+          y: 0,
+          scrollX: 0,
+          scrollY: 0,
+          width: 794,
+          windowWidth: 794,
+          backgroundColor: "#ffffff"
+        },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+      };
+    }
+
+    async function withUnscaledSheet(fn) {
+      renderSummary();
+      const orig = document.getElementById("vehiclePdfSheet");
+      const host = document.createElement("div");
+      host.style.position = "fixed";
+      host.style.left = "0";
+      host.style.top = "0";
+      host.style.width = "794px";
+      host.style.margin = "0";
+      host.style.padding = "0";
+      host.style.background = "#ffffff";
+      host.style.zIndex = "1";
+      host.style.pointerEvents = "none";
+
+      const clone = orig.cloneNode(true);
+      clone.removeAttribute("id");
+      clone.style.transform = "none";
+      clone.style.margin = "0";
+      clone.style.width = "794px";
+      host.appendChild(clone);
+      document.body.appendChild(host);
+
+      try {
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        return await fn(clone);
+      } finally {
+        host.remove();
+      }
+    }
+
+    async function generatePdfBlob() {
+      return await withUnscaledSheet(sheetEl => html2pdf().set(getPdfOptions()).from(sheetEl).outputPdf("blob"));
+    }
+
+    async function generatePdfBase64() {
+      const dataUri = await withUnscaledSheet(sheetEl => html2pdf().set(getPdfOptions()).from(sheetEl).outputPdf("datauristring"));
+      return dataUri.split(",")[1];
+    }
+
+    function triggerBlobDownload(blob, fileName) {
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      if (isIOS && navigator.share && navigator.canShare) {
+        try {
+          const shareFile = new File([blob], fileName, { type: blob.type || "application/octet-stream" });
+          if (navigator.canShare({ files: [shareFile] })) {
+            navigator.share({ title: fileName, files: [shareFile] }).catch(() => {});
+            return;
+          }
+        } catch {}
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        a.remove();
+        URL.revokeObjectURL(url);
+      }, 1500);
+    }
+
+    function buildFileSlug() {
+      const dateTag = state.info.date || new Date().toISOString().slice(0, 10);
+      const plate = (state.info.plateNo || "").replace(/[^A-Za-z0-9_-]/g, "");
+      return plate ? `${plate}_${dateTag}` : dateTag;
+    }
+
+    async function downloadPDF() {
+      const fileName = `Vehicle_Inspection_Checklist_${buildFileSlug()}.pdf`;
+      showToast(t("pdfPrep"));
+      try {
+        if (window.OlimpAndroid && window.OlimpAndroid.savePdfBase64) {
+          const b64 = await generatePdfBase64();
+          window.OlimpAndroid.savePdfBase64(b64, fileName);
+        } else {
+          const blob = await generatePdfBlob();
+          triggerBlobDownload(blob, fileName);
+          showToast(t("pdfDone"));
+        }
+      } catch (err) {
+        console.error(err);
+        showToast("PDF error");
+      }
+    }
+
+    async function printOrOpenPDF() {
+      const fileName = `Vehicle_Inspection_Checklist_${buildFileSlug()}.pdf`;
+      if (window.OlimpAndroid && window.OlimpAndroid.openPdfBase64) {
+        showToast(t("pdfPrep"));
+        try {
+          const b64 = await generatePdfBase64();
+          window.OlimpAndroid.openPdfBase64(b64, fileName);
+        } catch {}
+      } else {
+        renderSummary();
+        window.print();
+      }
+    }
+
+    function exportExcel() {
+      if (typeof XLSX === "undefined") {
+        showToast("Excel library not loaded");
+        return;
+      }
+
+      const fileName = `Vehicle_Inspection_Checklist_${buildFileSlug()}.xlsx`;
+      const wb = XLSX.utils.book_new();
+
+      const infoRows = [
+        ["VEHICLE INSPECTION CHECKLIST", "", "", ""],
+        ["COMPANY / CONTRACTOR", state.info.company || "", "Engine / Fuel", state.info.engineFuel || ""],
+        ["TYPE OF VEHICLE", state.info.vehicleType || "", "GEAR", state.info.gear || ""],
+        ["PLATE №", state.info.plateNo || "", "MILEAGE", state.info.mileage ? `${state.info.mileage} km` : ""],
+        ["COLOUR", state.info.colour || "", "Yr of Manufacture", state.info.yearOfManufacture || ""],
+        ["Driver's name", state.info.driverName || "", "DATE", state.info.date || ""],
+        ["Destination", state.info.destination || "", "INSPECTED BY", state.info.inspectedBy || ""],
+        ["COMMENTS / Комментарии", state.info.generalComments || "", "", ""],
+        [],
+        ["Section", "No.", "Question", "Status", "Comment / Примечания"]
+      ];
+
+      const secNames = {
+        A: "(A) Documents / Документы",
+        B: "(B) Safety Equipment / Оборудование по безопасности",
+        C: "(C) General Vehicle condition / Общее состояние автомобиля"
+      };
+
+      ["A", "B", "C"].forEach(secKey => {
+        CHECKLIST_DATA[secKey].forEach((itemObj, idx) => {
+          const entry = state.checks[`${secKey}_${idx}`] || {};
+          const statusLabel = entry.status === "std"
+            ? "Standard"
+            : entry.status === "nonstd"
+              ? "Non-standard"
+              : "";
+          infoRows.push([
+            secNames[secKey],
+            idx + 1,
+            itemObj.pdf,
+            statusLabel,
+            (entry.comment || "").trim()
+          ]);
+        });
+      });
+
+      const ws = XLSX.utils.aoa_to_sheet(infoRows);
+      ws["!cols"] = [
+        { wch: 34 },
+        { wch: 24 },
+        { wch: 52 },
+        { wch: 18 },
+        { wch: 32 }
+      ];
+      XLSX.utils.book_append_sheet(wb, ws, "Vehicle Inspection");
+
+      const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      if (window.OlimpAndroid && window.OlimpAndroid.saveFileBase64) {
+        const b64 = XLSX.write(wb, { bookType: "xlsx", type: "base64" });
+        window.OlimpAndroid.saveFileBase64(b64, fileName, mime);
+      } else {
+        const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+        const blob = new Blob([wbout], { type: mime });
+        triggerBlobDownload(blob, fileName);
+        showToast(t("excelDone"));
+      }
+    }
+
+    function buildPlainReportText() {
+      const a = countSection("A");
+      const b = countSection("B");
+      const c = countSection("C");
+      const lines = [
+        "OLIMP UAV — VEHICLE INSPECTION CHECKLIST",
+        "========================================",
+        `Company / Contractor: ${state.info.company || "-"}`,
+        `Type of Vehicle: ${state.info.vehicleType || "-"}`,
+        `Plate No: ${state.info.plateNo || "-"}`,
+        `Colour: ${state.info.colour || "-"}`,
+        `Engine / Fuel: ${state.info.engineFuel || "-"}`,
+        `Gear: ${state.info.gear || "-"}`,
+        `Mileage: ${state.info.mileage ? state.info.mileage + " km" : "-"}`,
+        `Yr of Manufacture: ${state.info.yearOfManufacture || "-"}`,
+        `Driver's name: ${state.info.driverName || "-"}`,
+        `Date: ${state.info.date || "-"}`,
+        `Destination: ${state.info.destination || "-"}`,
+        `Inspected By: ${state.info.inspectedBy || "-"}`,
+        "",
+        `CHECKLIST: ${a.done + b.done + c.done}/${a.total + b.total + c.total} completed`
+      ];
+
+      const nonStd = [];
+      ["A", "B", "C"].forEach(secKey => {
+        CHECKLIST_DATA[secKey].forEach((itemObj, idx) => {
+          const entry = state.checks[`${secKey}_${idx}`];
+          if (entry && entry.status === "nonstd") {
+            nonStd.push(`- (${secKey}.${idx + 1}) ${itemObj.en}: ${(entry.comment || "").trim() || "No comment"}`);
+          }
+        });
+      });
+
+      if (nonStd.length > 0) {
+        lines.push("", "NON-STANDARD ITEMS:");
+        lines.push(...nonStd);
+      }
+
+      if ((state.info.generalComments || "").trim()) {
+        lines.push("", "COMMENTS:", state.info.generalComments.trim());
+      }
+
+      return lines.join("\n");
+    }
+
+    async function sendViaGmail() {
+      const fileName = `Vehicle_Inspection_Checklist_${buildFileSlug()}.pdf`;
+      const subject = `Vehicle Inspection Checklist — ${state.info.plateNo || "Vehicle"} (${state.info.date || new Date().toISOString().slice(0, 10)})`;
+      const body = buildPlainReportText();
+
+      if (window.OlimpAndroid && window.OlimpAndroid.sharePdfViaEmail) {
+        showToast(t("pdfPrep"));
+        try {
+          const b64 = await generatePdfBase64();
+          window.OlimpAndroid.sharePdfViaEmail(b64, fileName, subject, body);
+        } catch {}
+      } else {
+        showToast(t("pdfPrep"));
+        try {
+          const blob = await generatePdfBlob();
+          const pdfFile = new File([blob], fileName, { type: "application/pdf" });
+          if (navigator.share && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+            await navigator.share({ title: subject, text: body, files: [pdfFile] });
+            return;
+          }
+          triggerBlobDownload(blob, fileName);
+          showToast(t("gmailDesktopToast"));
+        } catch {}
+        const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        window.open(gmailUrl, "_blank");
+      }
+    }
+
+    function resetAll() {
+      if (!confirm(t("resetConfirm"))) return;
+      const savedLang = state.lang;
+      state = defaultState();
+      state.lang = savedLang;
+      persist();
+      hydrateInfo();
+      renderChecklist();
+      renderSummary();
+      clearSignature();
+      switchTab("info");
+      showToast(t("resetDone"));
+    }
+
+    // Register Service Worker for iPhone / PWA offline support
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    // Init
+    const logoSrc = window.OLIMP_LOGO_DATA || "";
+    document.getElementById("headerLogo").src = logoSrc;
+    document.getElementById("sheetLogo").src = logoSrc;
+
+    applyLanguage();
+    hydrateInfo();
+    renderChecklist();
+    renderSummary();
+    updateStats();
+  </script>
+</body>
+</html>
